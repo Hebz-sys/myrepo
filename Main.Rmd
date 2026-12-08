@@ -10,7 +10,7 @@ library(tidyverse)
 
 # Import Adult Income dataset
 
-adult <- read_csv(
+data <- read_csv(
   "adult/adult.data",
   col_names = FALSE,
   na = "?",
@@ -20,7 +20,7 @@ adult <- read_csv(
 
 # Give the variables meaningful names
 
-names(adult) <- c(
+names(data) <- c(
   "age",
   "workclass",
   "fnlwgt",
@@ -40,7 +40,7 @@ names(adult) <- c(
 
 # Convert categorical variables into factors
 
-adult <- adult %>%
+data <- data %>%
   mutate(across(
     c(workclass, education, marital_status, occupation,
       relationship, race, sex, native_country, income),
@@ -49,11 +49,148 @@ adult <- adult %>%
 
 # Check the resulting dataset
 
-glimpse(adult)
+glimpse(data)
 
 # Display the dataset in RStudio
 
-View(adult)
+View(data)
 
 ```
+Now that the data is loaded in, check for missing values
+```{r}
+colSums(is.na(data))
+```
+Even if all these n/as were for different entries, only 8.7% of entries would be affected by missing data, which is within assessment brief.
+
+```{r}
+data <- data %>% drop_na()
+```
+
+
+Now will split into training and testing sets
+
+```{r}
+library(caret)
+set.seed(42)
+trainIndex <- createDataPartition(data$income, p = 2/3, list = FALSE, times = 1 )
+
+data_train <- data[ trainIndex, ]
+data_test <- data[-trainIndex, ]
+```
+
+```{r}
+summary(data_train)
+```
+```{r}
+table(data_train$native_country)
+```
+```{r}
+library(forcats)
+
+data_train$native_country <- fct_lump_n(
+  data_train$native_country,
+  n = 31,
+  other_level = "Other"
+)
+
+# Count unique categories
+n_distinct(data_train$native_country)
+
+# See how many observations are in each category
+table(data_train$native_country)
+```
+
+
+```{r}
+table(data_train$income)
+```
+
+## Creating the GLM
+
+```{r}
+library(janitor)
+```
+
+```{r}
+age_model <- glm(income ~ age, family = binomial, data = data_train)
+summary(age_model)
+```
+```{r}
+workclass_model <- glm(income ~ workclass, family = binomial, data = data_train)
+summary(workclass_model)
+```
+```{r}
+fnlwgt_model <- glm(income ~ fnlwgt, family = binomial, data = data_train)
+summary(fnlwgt_model)
+```
+
+```{r}
+education_model <- glm(income ~ education, family = binomial, data = data_train)
+summary(education_model)
+```
+
+```{r}
+marital_model <- glm(income ~ marital_status, family = binomial, data = data_train)
+summary(marital_model)
+```
+
+```{r}
+occupation_model <- glm(income ~ occupation, family = binomial, data = data_train)
+summary(occupation_model)
+```
+
+```{r}
+relationship_model <- glm(income ~ relationship, family = binomial, data = data_train)
+summary(relationship_model)
+```
+
+```{r}
+race_model <- glm(income ~ race, family = binomial, data = data_train)
+summary(race_model)
+```
+
+```{r}
+sex_model <- glm(income ~ sex, family = binomial, data = data_train)
+summary(sex_model)
+```
+Find best glm
+
+```{r}
+full_logistic_model <- glm(income ~ ., data = data, family = binomial)
+
+selected_model <- step(full_logistic_model, direction = "both")
+```
+
+## Decision Tree
+
+```{r}
+
+library(tree)
+
+tree.income <- tree(income ~ . - education_num, data = data_train)
+summary(tree.income)
+```
+```{r}
+plot(tree.income)
+tree.income
+```
+
+```{r}
+set.seed(3)
+cv.income = cv.tree(tree.income, FUN = prune.misclass)
+cv.income
+```
+The tree with 4 terminal nodes has the lowest cross-validation error.
+
+```{r}
+par(mfrow=c(1,2))
+plot(cv.income$size, cv.income$dev, type = "b")
+plot(cv.income$k,cv.income$dev, type ="b")
+```
+
+
+## Random Forest
+
+
+## Neural Network
 
